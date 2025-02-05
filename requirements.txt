@@ -1,0 +1,5 @@
+streamlit
+vertexai
+PyPDF2
+streamlit_pdf_viewer
+streamlit-audiorecorder==0.0.6

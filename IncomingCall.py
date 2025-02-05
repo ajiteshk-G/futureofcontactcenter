@@ -1,0 +1,191 @@
+import streamlit as st
+from vertexai.generative_models import GenerativeModel, GenerationConfig
+from audiorecorder import audiorecorder
+import os
+from google.cloud import storage
+import uuid
+from vertexai.generative_models import GenerativeModel, Part, SafetySetting
+# Initialize Vertex AI (replace with your project ID and location)
+# vertexai.init(project="your-project-id", location="us-central1")
+HORIZONTAL_RED = "images/indus.png"
+HORIZONTAL_BLUE = "../images/indus.png"
+
+st.logo(HORIZONTAL_RED, icon_image=HORIZONTAL_RED)
+colors = ["#4285F4", "#EA4335", "#FBBC05", "#34A853"]
+st.title("Cymbal Bank - Call Center")
+container = st.container(border=True)
+
+
+if 'button_clicked' not in st.session_state:
+    st.session_state.button_clicked = ""
+    
+if 'gcs_uri' not in st.session_state:
+    st.session_state.gcs_uri = ""
+    
+if 'summarized_audio' not in st.session_state:
+    st.session_state.summarized_audio = ""
+    
+    
+bucket_name="paas-artifact"
+
+import base64
+
+def generateDetails(gcs_uri):
+    uri1=str(st.session_state.gcs_uri)
+    print("uri1",uri1)
+
+
+
+    text1 = f"""You are a conversation analyst specializing in banking discussions.  Your task is to transcribe a conversation between two individuals related to banking, identify each speaker's contributions, and analyze the overall sentiment of the conversation.
+
+    Please follow these steps:
+
+    1. Carefully listen to the provided audio recording.
+    2. Transcribe the conversation verbatim, separating each speaker's contribution. Use the following format:
+
+    **Speaker A:** [Speaker A's words]
+    **Speaker B:** [Speaker B's words]
+    ...
+
+    3. Analyze the overall sentiment expressed in the conversation. Consider the tone, language used, and topics discussed. Classify the sentiment as one of the following: positive, negative, neutral, or mixed.  Provide a brief (1-2 sentence) explanation for your sentiment classification.
+
+    4. Output the transcribed conversation first, followed by your sentiment analysis.
+
+
+    Audio Recording:"""
+    audio1 = Part.from_uri(
+        uri=uri1,
+        mime_type="audio/wav",
+    )
+
+
+    model = GenerativeModel(
+        "gemini-1.5-flash-002",
+    )
+        
+    generation_config = {
+        "max_output_tokens": 8192,
+        "temperature": 1,
+        "top_p": 0.95,
+    }
+
+    responses = model.generate_content(
+        [text1, audio1],
+        generation_config=generation_config,
+        safety_settings=safety_settings,
+    )
+    print(responses.text)
+    return responses.text
+
+
+safety_settings = [
+    SafetySetting(
+        category=SafetySetting.HarmCategory.HARM_CATEGORY_HATE_SPEECH,
+        threshold=SafetySetting.HarmBlockThreshold.OFF
+    ),
+    SafetySetting(
+        category=SafetySetting.HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
+        threshold=SafetySetting.HarmBlockThreshold.OFF
+    ),
+    SafetySetting(
+        category=SafetySetting.HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
+        threshold=SafetySetting.HarmBlockThreshold.OFF
+    ),
+    SafetySetting(
+        category=SafetySetting.HarmCategory.HARM_CATEGORY_HARASSMENT,
+        threshold=SafetySetting.HarmBlockThreshold.OFF
+    ),
+]
+
+
+def upload_blob(bucket_name, destination_blob_name, source_file):
+    """Uploads a file to the bucket."""
+    # The ID of your GCS bucket
+    # bucket_name = "your-bucket-name"
+    # The ID of your GCS object
+    # destination_blob_name = "storage-object-name"
+    # The file to upload
+    # file = file-object
+    print("Inside Upload")
+    print("Inside Upload Name",destination_blob_name)
+    print("Inside Upload",source_file)
+    storage_client = storage.Client()
+    bucket = storage_client.bucket(bucket_name)
+    blob = bucket.blob(destination_blob_name)
+    
+    blob.upload_from_filename(source_file)
+
+    print(f"File {destination_blob_name} uploaded to {bucket_name}.")
+    
+    st.write("File:  ", destination_blob_name, "  uploaded.")
+
+with st.container(border=True):
+    st.markdown(":blue[Below Customer in Queue]")
+    col1, col2,col3,col4 = st.columns(4)
+    with col1:
+        with st.container(border=True):
+            st.image("images/c5.png")
+            c1 = st.button("Pick Up",key="c1", type="primary")
+    with col2:
+         with st.container(border=True):
+            st.image("images/c6.png")
+            c2 = st.button("Pick Up",key="c2", type="primary")
+    with col3:
+         with st.container(border=True):
+            st.image("images/c7.png")
+            c3 = st.button("Pick Up",key="c3", type="primary")
+    with col4:
+         with st.container(border=True):
+            st.image("images/c8.png")
+            c4 = st.button("Pick Up",key="c4" , type="primary")
+    # You can call any Streamlit command, including custom components:
+    if c1 or c2 or c3 or c4:
+        st.session_state.clicked=True
+
+    if c1 or c2 or c3 or c4:
+        st.session_state.button_clicked = True
+    
+    if st.session_state.button_clicked:
+        with st.container(border=True):
+            print("Button Pressed")
+            audio = audiorecorder(start_prompt="Record...🎙️", stop_prompt="Recording... 🛑", custom_style={"backgroundColor": "lightblue"}, show_visualizer=True)
+            if len(audio) > 0:
+    # To play audio in frontend:
+                try:
+                    container = st.container(border=True)
+                    container.write("***User:***")
+                    print("#77")
+                    uid = uuid.uuid4()
+                    print("uid",uid)
+                    # To save audio to a file
+                    audio.export("audio.wav", format="wav")
+                    # print("#80",uploaded_file)
+                    
+                    # upload_blob(bucket_name, uploaded_file_name, uploaded_file)
+                    output_str = "ffmpeg -y -i audio.wav -ac 1 -ar 16000 recorded_audio.wav"
+                    os.system(output_str)
+                    
+                    container.audio("recorded_audio.wav", autoplay=False)
+                    
+                    # Speech to Text
+                    gcsuri="gs://"+bucket_name+"/recorded_audio.wav"
+                    print("gcsuri",gcsuri)
+                    st.session_state.gcs_uri=gcsuri
+                    upload_blob(bucket_name, "recorded_audio.wav", "recorded_audio.wav" )
+                    #query_transcribe = transcribe_speech("recorded_audio.wav", "en-IN")
+                    print("gcsuri")
+                    st.session_state.summarized_audio = generateDetails(gcsuri)
+                    print("response",st.session_state.summarized_audio)
+                    # Generate response
+                    #st.text_area("Transcribed Audio", value=generateDetails(st.session_state.gcs_uri), height=200)
+                except Exception as e:
+                    print(f'caught {type(e)}: e')
+                    
+                    
+
+# # Example usage:
+# if __name__ == "__main__":
+#     try:
+#         generateDetails()
+#     except Exception as e:
+#         print(f"An error occurred: {e}")
