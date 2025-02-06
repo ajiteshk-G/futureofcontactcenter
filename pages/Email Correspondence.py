@@ -8,7 +8,7 @@ import vertexai.preview.generative_models as generative_models
 import os
 
 # Project and location setup (replace with your actual values)
-PROJECT_ID = "genai-practice-425008"
+PROJECT_ID = "mb-poc-352009"
 LOCATION = "us-central1"
 vertexai.init(project=PROJECT_ID, location=LOCATION)
 st.set_page_config(page_title="Correspondence Agent Portal", layout="wide")
