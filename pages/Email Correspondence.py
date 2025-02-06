@@ -6,7 +6,7 @@ import vertexai
 from vertexai.generative_models import GenerativeModel
 import vertexai.preview.generative_models as generative_models
 import os
-
+import time
 # Project and location setup (replace with your actual values)
 PROJECT_ID = "mb-poc-352009"
 LOCATION = "us-central1"
@@ -15,10 +15,13 @@ st.set_page_config(page_title="Correspondence Agent Portal", layout="wide")
 
 if 'email_selected' not in st.session_state:
     st.session_state.email_selected = ""
-    
+if 'write_email' not in st.session_state:
+    st.session_state.write_email = ""
+if 'generate_email' not in st.session_state:
+    st.session_state.generate_email = False
     
 # Model selection
-MODEL_NAME = "gemini-1.5-flash-001"  # Or other suitable Gemini model
+MODEL_NAME = "gemini-1.5-flash-002"  # Or other suitable Gemini model
 model = GenerativeModel(model_name=MODEL_NAME)
 
 # Generation configuration (adjust parameters as needed)
@@ -175,15 +178,26 @@ if 'emails' not in st.session_state:
     st.session_state.emails = []
 if 'email_data' not in st.session_state:
     st.session_state.email_data = []
-if 'written_email' not in st.session_state:
-    st.session_state.written_email = ""
+if 'send_email' not in st.session_state:
+    st.session_state.send_email = False
+if 'write_emails' not in st.session_state:
+    st.session_state.write_emails = False
+
+def click_button():
+    print("button Clicked")
+    st.session_state.send_email = True
+
+def write_emails():
+    print("write_emails button Clicked")
+    st.session_state.write_emails = True
+
 
 
 # Buttons for generating or writing a demo email
 col1, col2 = st.columns(2)  # Create two columns for buttons
-
 with col1:
     if st.button("Generate Demo Email"):
+        st.session_state.generate_email = True
         email_text = generate_demo_email()
         st.session_state.emails.append(email_text)
 
@@ -211,15 +225,20 @@ with col1:
         })
 
 with col2:
-    st.subheader("Write Demo Email")
-    st.session_state.written_email = st.text_area("Enter Email Text Here:", height=200)  # Text area for user input, persist value
-    
-
-    if st.button("Submit Written Email"):
-        if st.session_state.written_email:
-
+    if st.button("Write Demo Email",on_click=write_emails):
+        st.session_state.write_email = True
+        print("write ",st.session_state.write_email)
+        if st.session_state.write_email:
+            with st.container(border=True):
+                written_email = st.text_area("Enter Email Text Here:", height=200)  # Text area for user input, persist value
+                time.sleep(1)
+                st.session_state.written_email = written_email
+                print("st.session_state.clicked",written_email)
+                st.button('Send Email', on_click=click_button,key="send_email")
+            
+            if written_email:
+                st.session_state.write_email=False
                 st.session_state.emails.append(st.session_state.written_email)
-
                 # Generate customer data (using the written email)
                 customer_id = get_customer_id(st.session_state.written_email)
                 customer_name = get_customer_name(st.session_state.written_email)
@@ -242,11 +261,15 @@ with col2:
                     "Date Received": date_received,
                     "Email Text": st.session_state.written_email,
                 })
-                print("Email Data (inside submit button block):", st.session_state.email_data)
+                #print("Email Data (inside submit button block):", st.session_state.email_data)
+                st.session_state.send_email=False
+                st.session_state.written_email=""
+
 
 
 
 def emailSelected():
+    print("email selected")
     st.session_state.email_selected=True
     #same
 
@@ -261,7 +284,7 @@ if st.session_state.email_data:
     with st.container(border=True):
         # Allow selection of an email
         selected_index = st.radio("Select an Email to Respond To:", range(len(st.session_state.email_data)),
-                                    format_func=lambda x: f"Email {x+1} - {st.session_state.email_data[x]['Customer ID']}",index=None,on_change=emailSelected)
+                                    format_func=lambda x: f"Email {x+1} - {st.session_state.email_data[x]['Customer ID']}",on_change=emailSelected)
         print("sel Index",selected_index)
     with st.container(border=True):
         if st.session_state.email_selected:
