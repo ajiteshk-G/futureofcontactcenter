@@ -8,7 +8,7 @@ import vertexai.preview.generative_models as generative_models
 import os
 
 # Project and location setup (replace with your actual values)
-PROJECT_ID = "mb-poc-352009"
+PROJECT_ID = "genai-practice-425008"
 LOCATION = "us-central1"
 vertexai.init(project=PROJECT_ID, location=LOCATION)
 st.set_page_config(page_title="Correspondence Agent Portal", layout="wide")
@@ -38,7 +38,7 @@ def generate_demo_email():
     FORMAT:  Your response should be a complete, ready-to-send email, including the "To:", "From:", "Subject:", and "Body" fields.
 
     DATA:
-    * **Customer:** Generate a randomized, common Indian name (e.g., Aarav Patel, Priya Sharma) and a unique, random alphanumeric 5-digit customer ID (e.g., AB123, XY789).  These should be *different* for each email you generate.
+    * **Customer:** Generate a unique Indian name (e.g., Aarav Patel, Priya Sharma) and a unique, random alphanumeric 5-digit customer ID (e.g., AB123, XY789).  These should be *different* for each email you generate.
     * **Context:** Each generated email MUST have a different, plausible financial context related to IndusInd Bank's services.  Examples include:
         * Delayed credit card or loan statement
         * Misplaced/lost/stolen credit/debit card
@@ -79,10 +79,11 @@ def generate_demo_email():
 
 # Function to analyze email sentiment using Gemini
 def analyze_email_sentiment(email_text):
-    """Analyzes the sentiment of the email using Gemini."""
     prompt = f"""Analyze the sentiment of the following email text: 
     '{email_text}'.  
     Return the sentiment as either 'Positive', 'Negative', or 'Neutral'.
+    * **Example (Do not replicate this - it's just an example):**
+    Positive
     """
     response = model.generate_content(prompt,
                                        generation_config=GENERATION_CONFIG,
@@ -91,10 +92,11 @@ def analyze_email_sentiment(email_text):
 
 # Function to extract email context using Gemini
 def extract_email_context(email_text):
-    """Extracts the main context/topic of the email using Gemini."""
     prompt = f"""Extract the main context or topic of the following email text: 
     '{email_text}'.  
-    Provide a concise summary of the email's subject matter.  Make it one sentence long.
+    Provide a context in 3-4 words of the email's subject matter.
+    * **Example (Do not replicate this - it's just an example):**
+    Inquiry about account balance
     """
     response = model.generate_content(prompt,
                                        generation_config=GENERATION_CONFIG,)
@@ -112,15 +114,58 @@ def generate_email_response(email_text):
     return response.text
 
 def get_customer_name(email_text):
-    name_prompt = f"""Extract just the customer's full name from the following email:\n\n{email_text}"""
+    name_prompt = f"""Extract just the customer's full name from the following email:\n\n{email_text}
+    INSTRUCTIONS:
+    * **I need just the customer name to be extracted. No words should be added before or after it.
+    * **Example (Do not replicate this - it's just an example):**
+    Akash Gupta
+    """
     response = model.generate_content(name_prompt, generation_config=GENERATION_CONFIG)
     return response.text
 
 def get_customer_id(email_text):
-    id_prompt = f"""Extract just the customer ID (alphanumeric) from the following email:\n\n{email_text}"""
+    id_prompt = f"""Extract the customer ID (alphanumeric) from the following email:\n\n{email_text}
+    INSTRUCTIONS:
+    * **I need just the customer ID to be extracted. No words should be added before or after it.
+    * **Example (Do not replicate this - it's just an example):**
+    Z567f
+    """
     response = model.generate_content(id_prompt, generation_config=GENERATION_CONFIG)
     return response.text
 
+def extract_category(email_text):
+    prompt = f"""Analyze and define the category of the following email:\n\n{email_text}
+    Categories can be Query/Request/Complaint.
+    INSTRUCTIONS:
+    * **I need just the email category to be mentioned. No words should be added before or after it.
+    * **Example (Do not replicate this - it's just an example):**
+    Request
+    """
+    response = model.generate_content(prompt, generation_config=GENERATION_CONFIG)
+    return response.text
+
+def extract_producttype(email_text):
+    prompt = f"""Analyze the product type from the following email:\n\n{email_text}
+    Product type can be a financial product like Loan Application, Credit/Debit card, Banking, Statements etc.
+    INSTRUCTIONS:
+    * **I need just the product type to be mentioned. No words should be added before or after it.
+    * **Example (Do not replicate this - it's just an example):**
+    Credit/Debit card
+    """
+    response = model.generate_content(prompt, generation_config=GENERATION_CONFIG)
+    return response.text
+
+def extract_pod(email_text):
+    prompt = f"""Analyze the product type & tell which team should handle the query mentioned in the following email:\n\n{email_text}
+    Team can be any team inside a bank like Loan Application Team, Credit/Debit card Team, Banking Team, Accounts Team, Others etc.
+    INSTRUCTIONS:
+    * **I need just the product team to be mentioned. No words should be added before or after it.
+    * **Example (Do not replicate this - it's just an example):**
+    Accounts Team
+    Loan Application Team
+    """
+    response = model.generate_content(prompt, generation_config=GENERATION_CONFIG)
+    return response.text
 
 # Streamlit app
 st.title("Correspondence Agent Portal")
@@ -137,21 +182,25 @@ if st.button("Generate Demo Email"):
     email_text = generate_demo_email()
     st.session_state.emails.append(email_text)
 
-    # Generate random customer data
+    # Generate customer data
     customer_id = get_customer_id(email_text)
     customer_name = get_customer_name(email_text)
     date_received = datetime.date.today()
-
-    # Analyze email
     sentiment = analyze_email_sentiment(email_text)
     context = extract_email_context(email_text)
+    category = extract_category(email_text)
+    product_type = extract_producttype(email_text)
+    pod = extract_pod(email_text)
 
     # Store email data
     st.session_state.email_data.append({
         "Customer ID": customer_id,
         "Customer Name": customer_name,
         "Email Sentiment": sentiment,
+        "Email Categorization": category,
         "Email Context": context,
+        "Product Type": product_type,
+        "Pod Allocation": pod,
         "Date Received": date_received,
         "Email Text": email_text,
     })
@@ -164,13 +213,13 @@ if st.session_state.email_data:
     with st.container(border=True):
         st.markdown(":blue[Email inbox]")
         df = pd.DataFrame(st.session_state.email_data)
-        st.dataframe(df[["Customer ID", "Customer Name", "Email Sentiment", "Email Context", "Date Received"]])
+        st.dataframe(df[["Customer ID", "Customer Name", "Email Sentiment", "Email Categorization", "Email Context", "Product Type", "Pod Allocation", "Date Received"]])
         
     
     with st.container(border=True):
         # Allow selection of an email
         selected_index = st.radio("Select an Email to Respond To:", range(len(st.session_state.email_data)),
-                                    format_func=lambda x: f"Email {x+1} - {st.session_state.email_data[x]['Customer Name']}",index=None,on_change=emailSelected)
+                                    format_func=lambda x: f"Email {x+1} - {st.session_state.email_data[x]['Customer ID']}",index=None,on_change=emailSelected)
         print("sel Index",selected_index)
     with st.container(border=True):
         if st.session_state.email_selected:
