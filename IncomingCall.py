@@ -1,20 +1,18 @@
 import streamlit as st
-from vertexai.generative_models import GenerativeModel, GenerationConfig
 from audiorecorder import audiorecorder
 import os
 from google.cloud import storage
 import uuid
-from vertexai.generative_models import GenerativeModel, Part, SafetySetting
+from vertexai.generative_models import GenerativeModel, Part, SafetySetting,GenerationConfig
 # Initialize Vertex AI (replace with your project ID and location)
 # vertexai.init(project="your-project-id", location="us-central1")
 HORIZONTAL_RED = "images/indus.png"
-HORIZONTAL_BLUE = "../images/indus.png"
+HORIZONTAL_BLUE = "/images/indus.png"
 
-st.logo(HORIZONTAL_RED, icon_image=HORIZONTAL_RED)
+st.sidebar.image(HORIZONTAL_RED, use_container_width=True)
 colors = ["#4285F4", "#EA4335", "#FBBC05", "#34A853"]
 st.title("Cymbal Bank - Call Center")
 container = st.container(border=True)
-
 
 if 'button_clicked' not in st.session_state:
     st.session_state.button_clicked = ""
@@ -31,7 +29,7 @@ bucket_name="paas-artifact"
 import base64
 
 def generateDetails(gcs_uri):
-    uri1=str(st.session_state.gcs_uri)
+    uri1="gs://paas-artifact/recorded_audio.wav"
     print("uri1",uri1)
 
 
@@ -113,7 +111,7 @@ def upload_blob(bucket_name, destination_blob_name, source_file):
     bucket = storage_client.bucket(bucket_name)
     blob = bucket.blob(destination_blob_name)
     
-    blob.upload_from_filename(source_file)
+    blob.upload_from_filename(source_file,content_type="audio/wav")
 
     print(f"File {destination_blob_name} uploaded to {bucket_name}.")
     
@@ -177,7 +175,7 @@ with st.container(border=True):
                     st.session_state.summarized_audio = generateDetails(gcsuri)
                     print("response",st.session_state.summarized_audio)
                     # Generate response
-                    #st.text_area("Transcribed Audio", value=generateDetails(st.session_state.gcs_uri), height=200)
+                    st.text_area("Transcribed Audio", value=st.session_state.summarized_audio, height=200)
                 except Exception as e:
                     print(f'caught {type(e)}: e')
                     
