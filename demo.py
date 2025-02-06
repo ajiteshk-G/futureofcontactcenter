@@ -8,10 +8,15 @@ import vertexai.preview.generative_models as generative_models
 import os
 
 # Project and location setup (replace with your actual values)
-PROJECT_ID = "genai-practice-425008"
+PROJECT_ID = "mb-poc-352009"
 LOCATION = "us-central1"
 vertexai.init(project=PROJECT_ID, location=LOCATION)
+st.set_page_config(page_title="Correspondence Agent Portal", layout="wide")
 
+if 'email_selected' not in st.session_state:
+    st.session_state.email_selected = ""
+    
+    
 # Model selection
 MODEL_NAME = "gemini-1.5-flash-001"  # Or other suitable Gemini model
 model = GenerativeModel(model_name=MODEL_NAME)
@@ -151,25 +156,37 @@ if st.button("Generate Demo Email"):
         "Email Text": email_text,
     })
 
+def emailSelected():
+    st.session_state.email_selected=True
+    #same
 # Display email data in a grid
 if st.session_state.email_data:
-    df = pd.DataFrame(st.session_state.email_data)
-    st.dataframe(df[["Customer ID", "Customer Name", "Email Sentiment", "Email Context", "Date Received"]])
-
-    # Allow selection of an email
-    selected_index = st.selectbox("Select an Email to Respond To:", range(len(st.session_state.email_data)),
-                                   format_func=lambda x: f"Email {x+1} - {st.session_state.email_data[x]['Customer Name']}")
-
-    # Display the selected email
-    st.subheader("Selected Email:")
-    st.write(st.session_state.email_data[selected_index]["Email Text"])
+    with st.container(border=True):
+        st.markdown(":blue[Email inbox]")
+        df = pd.DataFrame(st.session_state.email_data)
+        st.dataframe(df[["Customer ID", "Customer Name", "Email Sentiment", "Email Context", "Date Received"]])
+        
+    
+    with st.container(border=True):
+        # Allow selection of an email
+        selected_index = st.radio("Select an Email to Respond To:", range(len(st.session_state.email_data)),
+                                    format_func=lambda x: f"Email {x+1} - {st.session_state.email_data[x]['Customer Name']}",index=None,on_change=emailSelected)
+        print("sel Index",selected_index)
+    with st.container(border=True):
+        if st.session_state.email_selected:
+            with st.container(border=True):
+                if selected_index is not None:
+                    # Display the selected email
+                    st.subheader("Selected Email:")
+                    st.write(st.session_state.email_data[selected_index]["Email Text"])
 
     # Generate and display response
-    if st.button("Generate Response"):
-        with st.spinner("Generating response..."):
-            response_text = generate_email_response(st.session_state.email_data[selected_index]["Email Text"])
-        st.subheader("Generated Response:")
-        st.write(response_text)
+        if st.button("Generate Response"):
+            with st.spinner("Generating response..."):
+                response_text = generate_email_response(st.session_state.email_data[selected_index]["Email Text"])
+            with st.container(border=True):
+                st.subheader("Generated Response:")
+                st.write(response_text)
 
 else:
     st.info("Click 'Generate Demo Email' to create customer support requests.")
