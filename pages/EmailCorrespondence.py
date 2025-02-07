@@ -7,9 +7,17 @@ from vertexai.generative_models import GenerativeModel
 import vertexai.preview.generative_models as generative_models
 import os
 import time
+import uuid
+from google.cloud import dialogflowcx_v3 as dialogflow
+
 # Project and location setup (replace with your actual values)
 PROJECT_ID = "mb-poc-352009"
 LOCATION = "us-central1"
+
+AGENT_ID = "ff449de1-95a6-483b-8ee1-bfa78ead99d3"
+AGENT_LOCATION = "global"
+LANGUAGE_CODE = "en"
+
 vertexai.init(project=PROJECT_ID, location=LOCATION)
 st.set_page_config(page_title="Correspondence Agent Portal",  page_icon=":email:", layout="wide")
 
@@ -31,6 +39,26 @@ GENERATION_CONFIG = {
     "top_p": 0.95,
 }
 
+# Initialize Dialogflow CX client
+cx_client = dialogflow.SessionsClient()
+
+def detect_intent_cx(session_id, text_input):
+    """Detects intent from text input using Dialogflow CX."""
+    session = cx_client.session_path(PROJECT_ID, AGENT_LOCATION, AGENT_ID, session_id)
+
+    text_input = dialogflow.types.TextInput(text=text_input)
+    query_input = dialogflow.types.QueryInput(text=text_input, language_code=LANGUAGE_CODE)
+
+    request = dialogflow.types.DetectIntentRequest(session=session, query_input=query_input)
+
+    try:
+        response = cx_client.detect_intent(request=request)
+        # Extract the response text.  This is crucial and varies depending on your agent's design.
+        #  The following assumes a simple response structure. Adjust as needed to match your agent.
+        fulfillment_text = response.query_result.response_messages[0].text.text[0] if response.query_result.response_messages else "No response from agent."
+        return fulfillment_text
+    except Exception as e:
+        return f"An error occurred: {e}"
 
 # Function to generate a demo email using Gemini
 def generate_demo_email():
@@ -41,7 +69,7 @@ def generate_demo_email():
     FORMAT:  Your response should be a complete, ready-to-send email, including the "To:", "From:", "Subject:", and "Body" fields.
 
     DATA:
-    * **Customer:** Generate a unique Indian name (e.g., Aarav Patel, Priya Sharma) and a unique, random alphanumeric 5-digit customer ID (e.g., AB123, XY789).  These should be *different* for each email you generate.
+    * **Customer:** Generate a unique Indian name (e.g., Aarav Patel, Priya Sharma). This should be *different* for each email you generate.
     * **Context:** Each generated email MUST have a different, plausible financial context related to IndusInd Bank's services.  Examples include:
         * Delayed credit card or loan statement
         * Misplaced/lost/stolen credit/debit card
@@ -55,17 +83,17 @@ def generate_demo_email():
 
     INSTRUCTIONS:
     * **Placeholder Replacement:** *Always* replace placeholders with dummy data as described above.  Do not leave any placeholders in the generated email.
-    * **Uniqueness:** Each generated email must be unique in terms of customer name, ID, context, and specific details within the context.
+    * **Uniqueness:** Each generated email must be unique in terms of customer name, context, and specific details within the context.
     * **No External Information:** Do not access or use any external information or databases.  Generate all data randomly.
     * **Example (Do not replicate this - it's just an example):**
 
     To: customer.support@indusind.com
     From: priya.sharma@example.com
-    Subject: Regarding Missing Credit Card Statement - Customer ID XY789
+    Subject: Regarding Missing Credit Card Statement 
 
     Dear IndusInd Bank Customer Support,
 
-    I am writing to inquire about my credit card statement for the month of October.  My name is Priya Sharma and my customer ID is XY789. I have not yet received my statement, and it is usually delivered by the 5th of the month.  Could you please investigate this issue and provide me with an update?
+    I am writing to inquire about my credit card statement for the month of October.  My name is Priya Sharma. I have not yet received my statement, and it is usually delivered by the 5th of the month.  Could you please investigate this issue and provide me with an update?
 
     Thank you for your time and assistance.
 
@@ -169,8 +197,9 @@ def extract_pod(email_text):
     """
     response = model.generate_content(prompt, generation_config=GENERATION_CONFIG)
     return response.text
-HORIZONTAL_RED = "images/indus.png"
-HORIZONTAL_BLUE = "/images/indus.png"
+
+HORIZONTAL_RED = "../images/indus.png"
+HORIZONTAL_BLUE = "../images/indus.png"
 
 st.sidebar.image(HORIZONTAL_RED, use_container_width=True)
 # Streamlit app
@@ -219,7 +248,7 @@ if submitted and g_id:
     st.session_state.emails.append(email_text)
 
     # Generate customer data
-    customer_id = get_customer_id(email_text)
+    customer_id = g_id
     customer_name = get_customer_name(email_text)
     date_received = datetime.date.today()
     sentiment = analyze_email_sentiment(email_text)
@@ -287,6 +316,7 @@ if st.session_state.email_data:
         selected_index = st.radio("Select an Email to Respond To:", range(len(st.session_state.email_data)),
                                     format_func=lambda x: f"Email {x+1} - {st.session_state.email_data[x]['Customer ID']}",on_change=emailSelected)
         print("sel Index",selected_index)
+    st.session_state.email_selected=True
     with st.container(border=True):
         if st.session_state.email_selected:
             with st.container(border=True):
@@ -302,4 +332,29 @@ if st.session_state.email_data:
             with st.container(border=True):
                 st.subheader("Generated Response:")
                 st.write(response_text)
+
+
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+# Generate a unique session ID for each user
+session_id = str(uuid.uuid4())
+
+for message in st.session_state.messages:
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
+
+
+if prompt := st.chat_input("Ask your agent"):
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    with st.chat_message("user"):
+        st.markdown(prompt)
+
+    response = detect_intent_cx(session_id, prompt)
+    st.session_state.messages.append({"role": "assistant", "content": response})
+    with st.chat_message("assistant"):
+        st.markdown(response)
+
+                        
+
 
