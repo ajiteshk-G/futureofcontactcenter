@@ -8,10 +8,10 @@ from vertexai.generative_models import GenerativeModel, Part, SafetySetting,Gene
 # vertexai.init(project="your-project-id", location="us-central1")
 HORIZONTAL_RED = "images/indus.png"
 HORIZONTAL_BLUE = "/images/indus.png"
-
+st.set_page_config(page_title="Incoming Call Agent Portal",  page_icon=":telephone_receiver:", layout="wide")
 st.sidebar.image(HORIZONTAL_RED, use_container_width=True)
 colors = ["#4285F4", "#EA4335", "#FBBC05", "#34A853"]
-st.title("Cymbal Bank - Call Center")
+st.title(":telephone_receiver: Cymbal Bank - Call Center")
 container = st.container(border=True)
 
 if 'button_clicked' not in st.session_state:

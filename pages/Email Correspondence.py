@@ -11,7 +11,7 @@ import time
 PROJECT_ID = "mb-poc-352009"
 LOCATION = "us-central1"
 vertexai.init(project=PROJECT_ID, location=LOCATION)
-st.set_page_config(page_title="Correspondence Agent Portal", layout="wide")
+st.set_page_config(page_title="Correspondence Agent Portal",  page_icon=":email:", layout="wide")
 
 if 'email_selected' not in st.session_state:
     st.session_state.email_selected = ""
@@ -169,9 +169,12 @@ def extract_pod(email_text):
     """
     response = model.generate_content(prompt, generation_config=GENERATION_CONFIG)
     return response.text
+HORIZONTAL_RED = "images/indus.png"
+HORIZONTAL_BLUE = "/images/indus.png"
 
+st.sidebar.image(HORIZONTAL_RED, use_container_width=True)
 # Streamlit app
-st.title("Correspondence Agent Portal")
+st.title(":email: Correspondence Agent Portal ")
 
 # Initialize session state for emails and data
 if 'emails' not in st.session_state:
@@ -182,7 +185,8 @@ if 'send_email' not in st.session_state:
     st.session_state.send_email = False
 if 'write_emails' not in st.session_state:
     st.session_state.write_emails = False
-
+g_id=""
+c_in=""
 def click_button():
     print("button Clicked")
     st.session_state.send_email = True
@@ -191,81 +195,78 @@ def write_emails():
     print("write_emails button Clicked")
     st.session_state.write_emails = True
 
+data_type = st.radio("Select Data Type",["Generate Email", "Write Email"], horizontal=True)
+if data_type == "Generate Email":
+    with st.form("sample_data_form"):
+        user_url = st.text_input("Customer Id:")
+        submitted = st.form_submit_button("Process")
+        g_id=user_url
+        
+elif data_type == "Write Email":
+    with st.form("write_data_form"):
+        user_email=st.text_area("Enter Email Text Here:", height=200)
+        # st.markdown("""---""")
+        submitted = st.form_submit_button("Process")
+        if submitted:
+            if not user_email: 
+                st.error("Please enter both URLs.")
+            else:
+                c_in= user_email
 
+if submitted and g_id:
+    st.session_state.generate_email = True
+    email_text = generate_demo_email()
+    st.session_state.emails.append(email_text)
 
-# Buttons for generating or writing a demo email
-col1, col2 = st.columns(2)  # Create two columns for buttons
-with col1:
-    if st.button("Generate Demo Email"):
-        st.session_state.generate_email = True
-        email_text = generate_demo_email()
-        st.session_state.emails.append(email_text)
+    # Generate customer data
+    customer_id = get_customer_id(email_text)
+    customer_name = get_customer_name(email_text)
+    date_received = datetime.date.today()
+    sentiment = analyze_email_sentiment(email_text)
+    context = extract_email_context(email_text)
+    category = extract_category(email_text)
+    product_type = extract_producttype(email_text)
+    pod = extract_pod(email_text)
 
-        # Generate customer data
-        customer_id = get_customer_id(email_text)
-        customer_name = get_customer_name(email_text)
-        date_received = datetime.date.today()
-        sentiment = analyze_email_sentiment(email_text)
-        context = extract_email_context(email_text)
-        category = extract_category(email_text)
-        product_type = extract_producttype(email_text)
-        pod = extract_pod(email_text)
+    # Store email data
+    st.session_state.email_data.append({
+        "Customer ID": customer_id,
+        "Customer Name": customer_name,
+        "Email Sentiment": sentiment,
+        "Email Categorization": category,
+        "Email Context": context,
+        "Product Type": product_type,
+        "Pod Allocation": pod,
+        "Date Received": date_received,
+        "Email Text": email_text,
+    })
+elif submitted and c_in:
+    st.session_state.emails.append(c_in)
+    # Generate customer data (using the written email)
+    customer_id = get_customer_id(c_in)
+    customer_name = get_customer_name(c_in)
+    date_received = datetime.date.today()
+    sentiment = analyze_email_sentiment(c_in)
+    context = extract_email_context(c_in)
+    category = extract_category(c_in)
+    product_type = extract_producttype(c_in)
+    pod = extract_pod(c_in)
 
-        # Store email data
-        st.session_state.email_data.append({
-            "Customer ID": customer_id,
-            "Customer Name": customer_name,
-            "Email Sentiment": sentiment,
-            "Email Categorization": category,
-            "Email Context": context,
-            "Product Type": product_type,
-            "Pod Allocation": pod,
-            "Date Received": date_received,
-            "Email Text": email_text,
-        })
-
-with col2:
-    if st.button("Write Demo Email",on_click=write_emails):
-        st.session_state.write_email = True
-        print("write ",st.session_state.write_email)
-        if st.session_state.write_email:
-            with st.container(border=True):
-                written_email = st.text_area("Enter Email Text Here:", height=200)  # Text area for user input, persist value
-                time.sleep(1)
-                st.session_state.written_email = written_email
-                print("st.session_state.clicked",written_email)
-                st.button('Send Email', on_click=click_button,key="send_email")
-            
-            if written_email:
-                st.session_state.write_email=False
-                st.session_state.emails.append(st.session_state.written_email)
-                # Generate customer data (using the written email)
-                customer_id = get_customer_id(st.session_state.written_email)
-                customer_name = get_customer_name(st.session_state.written_email)
-                date_received = datetime.date.today()
-                sentiment = analyze_email_sentiment(st.session_state.written_email)
-                context = extract_email_context(st.session_state.written_email)
-                category = extract_category(st.session_state.written_email)
-                product_type = extract_producttype(st.session_state.written_email)
-                pod = extract_pod(st.session_state.written_email)
-
-                # Store email data
-                st.session_state.email_data.append({
-                    "Customer ID": customer_id,
-                    "Customer Name": customer_name,
-                    "Email Sentiment": sentiment,
-                    "Email Categorization": category,
-                    "Email Context": context,
-                    "Product Type": product_type,
-                    "Pod Allocation": pod,
-                    "Date Received": date_received,
-                    "Email Text": st.session_state.written_email,
-                })
-                #print("Email Data (inside submit button block):", st.session_state.email_data)
-                st.session_state.send_email=False
-                st.session_state.written_email=""
-
-
+    # Store email data
+    st.session_state.email_data.append({
+        "Customer ID": customer_id,
+        "Customer Name": customer_name,
+        "Email Sentiment": sentiment,
+        "Email Categorization": category,
+        "Email Context": context,
+        "Product Type": product_type,
+        "Pod Allocation": pod,
+        "Date Received": date_received,
+        "Email Text": c_in,
+    })
+    #print("Email Data (inside submit button block):", st.session_state.email_data)
+    st.session_state.send_email=False
+    st.session_state.written_email=""
 
 
 def emailSelected():
@@ -302,5 +303,3 @@ if st.session_state.email_data:
                 st.subheader("Generated Response:")
                 st.write(response_text)
 
-else:
-    st.info("Generate or Write demo email to create customer support requests.")
