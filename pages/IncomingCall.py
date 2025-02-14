@@ -26,7 +26,7 @@ if 'summarized_audio' not in st.session_state:
     st.session_state.summarized_audio = ""
     
     
-bucket_name="indusind_audio"
+bucket_name="paas-artifact"
 
 import base64
 
