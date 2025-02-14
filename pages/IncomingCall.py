@@ -3,9 +3,11 @@ from audiorecorder import audiorecorder
 import os
 from google.cloud import storage
 import uuid
+import vertexai
+import textwrap
 from vertexai.generative_models import GenerativeModel, Part, SafetySetting,GenerationConfig
 # Initialize Vertex AI (replace with your project ID and location)
-# vertexai.init(project="your-project-id", location="us-central1")
+# vertexai.init(project="genai-practice-425008", location="us-central1")
 HORIZONTAL_RED = "images/indus.png"
 HORIZONTAL_BLUE = "/images/indus.png"
 st.set_page_config(page_title="Incoming Call Agent Portal",  page_icon=":telephone_receiver:", layout="wide")
@@ -24,38 +26,18 @@ if 'summarized_audio' not in st.session_state:
     st.session_state.summarized_audio = ""
     
     
-bucket_name="paas-artifact"
+bucket_name="indusind_audio"
 
 import base64
 
 def generateDetails(gcs_uri):
-    uri1="gs://paas-artifact/recorded_audio.wav"
-    print("uri1",uri1)
+    # uri1="gs://indusind_audio/recorded_audio.wav"
+    print("uri1",gcs_uri)
 
-
-
-    text1 = f"""You are a conversation analyst specializing in banking discussions.  Your task is to transcribe a conversation between two individuals related to banking, identify each speaker's contributions, and analyze the overall sentiment of the conversation.
-
-    Please follow these steps:
-
-    1. Carefully listen to the provided audio recording.
-    2. Transcribe the conversation verbatim, separating each speaker's contribution. Use the following format:
-
-    **Speaker A:** [Speaker A's words]
-    **Speaker B:** [Speaker B's words]
-    ...
-
-    3. Analyze the overall sentiment expressed in the conversation. Consider the tone, language used, and topics discussed. Classify the sentiment as one of the following: positive, negative, neutral, or mixed.  Provide a brief (1-2 sentence) explanation for your sentiment classification.
-
-    4. Output the transcribed conversation first, followed by your sentiment analysis.
-
-
-    Audio Recording:"""
     audio1 = Part.from_uri(
-        uri=uri1,
         mime_type="audio/wav",
+        uri=gcs_uri,
     )
-
 
     model = GenerativeModel(
         "gemini-1.5-flash-002",
@@ -68,10 +50,23 @@ def generateDetails(gcs_uri):
     }
 
     responses = model.generate_content(
-        [text1, audio1],
+      [audio1, textwrap.dedent(f"""Audio is the conversation between  Agent and  Customer. You are a conversation analyst specializing in banking discussions.  Your task is to transcribe a conversation between two individuals related to banking, identify each speaker's contributions, and analyze the overall sentiment of the conversation.
+
+        Please follow these steps:
+
+        1. Transcribe the conversation verbatim, separating each speaker's contribution. Use the following format:
+
+        **Speaker A:** [Speaker A's words]
+        **Speaker B:** [Speaker B's words]
+        ...
+
+        2. Analyze the overall sentiment expressed in the conversation. Consider the tone, language used, and topics discussed. Classify the sentiment as one of the following: positive, negative, neutral, or mixed.  Provide a brief (1-2 sentence) explanation for your sentiment classification.
+
+        3. Output the transcribed conversation first, followed by your sentiment analysis.""")],
         generation_config=generation_config,
         safety_settings=safety_settings,
     )
+
     print(responses.text)
     return responses.text
 
@@ -166,7 +161,8 @@ with st.container(border=True):
                     container.audio("recorded_audio.wav", autoplay=False)
                     
                     # Speech to Text
-                    gcsuri="gs://"+bucket_name+"/recorded_audio.wav"
+                    gcsuri=f"gs://{bucket_name}/recorded_audio.wav"
+                    # gcs_uri = f"gs://{bucket_name}/{file_name}"
                     print("gcsuri",gcsuri)
                     st.session_state.gcs_uri=gcsuri
                     upload_blob(bucket_name, "recorded_audio.wav", "recorded_audio.wav" )
@@ -177,7 +173,8 @@ with st.container(border=True):
                     # Generate response
                     st.text_area("Transcribed Audio", value=st.session_state.summarized_audio, height=200)
                 except Exception as e:
-                    print(f'caught {type(e)}: e')
+                 print(f'An error occurred: {e}')  # or st.error(f"An error occurred: {e}")
+                 st.exception(e)
                     
                     
 

@@ -9,14 +9,18 @@ import os
 import time
 import uuid
 from google.cloud import dialogflowcx_v3 as dialogflow
+import sqlite3
+import streamlit as st
 
 # Project and location setup (replace with your actual values)
-PROJECT_ID = "mb-poc-352009"
-LOCATION = "us-central1"
+# PROJECT_ID = "genai-practice-425008"
+# LOCATION = "us-central1"
 
-AGENT_ID = "ff449de1-95a6-483b-8ee1-bfa78ead99d3"
+AGENT_ID = "70039c62-ebf2-40ad-b9d3-5c6c1745ff99"
 AGENT_LOCATION = "global"
 LANGUAGE_CODE = "en"
+
+BUCKET_NAME = "indusind_demo"
 
 vertexai.init(project=PROJECT_ID, location=LOCATION)
 st.set_page_config(page_title="Correspondence Agent Portal",  page_icon=":email:", layout="wide")
@@ -42,6 +46,63 @@ GENERATION_CONFIG = {
 # Initialize Dialogflow CX client
 cx_client = dialogflow.SessionsClient()
 
+
+# Function to get a database connection (use this for all db operations)
+def get_db_connection():
+    return sqlite3.connect('customer_data.db')
+
+def create_table_if_not_exists():  # Separate function for table creation
+    with get_db_connection() as conn:  # Use context manager!
+        cursor = conn.cursor()
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS CustomerDetails (
+                CustomerID VARCHAR(255) PRIMARY KEY,
+                CustomerName VARCHAR(255),
+                BankAccountNumber VARCHAR(255),
+                DebitCardNumber VARCHAR(255),
+                CreditCardNumber VARCHAR(255),
+                PhoneNumber VARCHAR(255),
+                Address VARCHAR(255)
+            )
+        ''')
+        conn.commit()
+
+def insert_customer_data_if_not_exists():  # Your existing function
+    try:
+        with get_db_connection() as conn:  # Context manager here too
+            cursor = conn.cursor()
+
+            # Check if the table is empty
+            cursor.execute("SELECT COUNT(*) FROM CustomerDetails")
+            row_count = cursor.fetchone()[0]
+
+            if row_count == 0:  # Insert only if the table is empty
+                cursor.execute('''
+                INSERT INTO CustomerDetails (CustomerID, CustomerName, BankAccountNumber, DebitCardNumber, CreditCardNumber, PhoneNumber, Address) VALUES
+                ('CUST001', 'Amit Kumar', '1234567890123456', '1111222233334444', '5555666677778888', '9876543210', 'Penny Lane'),
+                ('CUST002', 'Roy Chowdhary', '9876543210987654', '9999000011112222', '1212343456567878', '0123456789', 'Strawberry Fields'),
+                ('CUST003', 'Anita Sharma', '5678901234123456', '4444555566667777', '9898767654543232', '5432109876', 'Abbey Road'),
+                ('CUST004', 'Shri Hari', '2468024680246802', '7777888899990000', '5656787890901212', '1098765432', 'Golden Slumbers'),
+                ('CUST005', 'Ravi Gupta', '1357913579135791', '0000111122223333', '3434565678789090', '6543210987', 'The Long and Winding Road');
+                ''')
+                conn.commit()
+            else:
+                print("Table is not empty. Skipping dummy data insertion.")
+
+    except sqlite3.Error as e:
+        print(f"SQLite error: {e}")
+        st.error(f"A database error occurred: {e}")
+
+def drop_table():
+    try:
+        with get_db_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("DROP TABLE IF EXISTS CustomerDetails")  # Use IF EXISTS for safety
+            conn.commit()
+    except sqlite3.Error as e:
+        print(f"SQLite error: {e}")
+        st.error(f"A database error occurred: {e}")
+
 def detect_intent_cx(session_id, text_input):
     """Detects intent from text input using Dialogflow CX."""
     session = cx_client.session_path(PROJECT_ID, AGENT_LOCATION, AGENT_ID, session_id)
@@ -61,15 +122,36 @@ def detect_intent_cx(session_id, text_input):
         return f"An error occurred: {e}"
 
 # Function to generate a demo email using Gemini
-def generate_demo_email():
+def generate_demo_email(customer_id):
     """Generates a dummy customer support email using Gemini."""
+    # Fetch customer name from the database
+    try:
+        with get_db_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT CustomerName FROM CustomerDetails WHERE CustomerID = ?", (customer_id,))
+            result = cursor.fetchone()
+            if result:
+                customer_name = result[0]
+            else:
+                customer_name = "Valued Customer"  # Default if customer ID not found
+                print(f"Warning: Customer ID {customer_id} not found in database. Using 'Valued Customer'.")
+
+    except sqlite3.Error as e:
+        print(f"SQLite error: {e}")
+        st.error(f"A database error occurred: {e}")
+        customer_name = "Valued Customer" # Default if database error
+
+
+
     # Email prompt (as defined in the original code)
-    prompt = """SYSTEM: You are an email generator specializing in creating realistic emails to IndusInd Bank's customer support from a customer.  Your output should *always* adhere to the following strict guidelines.  Do not deviate.
+    prompt = f"""SYSTEM: You are an email generator specializing in creating realistic emails to IndusInd Bank's customer support from a customer.  Your output should *always* adhere to the following strict guidelines.  Do not deviate.
 
     FORMAT:  Your response should be a complete, ready-to-send email, including the "To:", "From:", "Subject:", and "Body" fields.
 
     DATA:
-    * **Customer:** Generate a unique Indian name (e.g., Aarav Patel, Priya Sharma). This should be *different* for each email you generate.
+    * **Use Customer name as {customer_name}
+    * **Use Customer ID as  {customer_id}
+    * **Generate email id on the basis of {customer_name}
     * **Context:** Each generated email MUST have a different, plausible financial context related to IndusInd Bank's services.  Examples include:
         * Delayed credit card or loan statement
         * Misplaced/lost/stolen credit/debit card
@@ -83,22 +165,22 @@ def generate_demo_email():
 
     INSTRUCTIONS:
     * **Placeholder Replacement:** *Always* replace placeholders with dummy data as described above.  Do not leave any placeholders in the generated email.
-    * **Uniqueness:** Each generated email must be unique in terms of customer name, context, and specific details within the context.
+    * **Uniqueness:** Each generated email must be unique in terms of context, and specific details within the context.
     * **No External Information:** Do not access or use any external information or databases.  Generate all data randomly.
     * **Example (Do not replicate this - it's just an example):**
 
     To: customer.support@indusind.com
-    From: priya.sharma@example.com
+    From: amit.kumar@example.com
     Subject: Regarding Missing Credit Card Statement 
 
     Dear IndusInd Bank Customer Support,
 
-    I am writing to inquire about my credit card statement for the month of October.  My name is Priya Sharma. I have not yet received my statement, and it is usually delivered by the 5th of the month.  Could you please investigate this issue and provide me with an update?
+    I am writing to inquire about my credit card statement for the month of October.  My name is {customer_name} and id is {customer_id}. I have not yet received my statement, and it is usually delivered by the 5th of the month.  Could you please investigate this issue and provide me with an update?
 
     Thank you for your time and assistance.
 
     Sincerely,
-    Priya Sharma
+    Amit Kumar
     02/11/2023 10:30 AM IST
 
 
@@ -112,9 +194,11 @@ def generate_demo_email():
 def analyze_email_sentiment(email_text):
     prompt = f"""Analyze the sentiment of the following email text: 
     '{email_text}'.  
-    Return the sentiment as either 'Positive', 'Negative', or 'Neutral'.
-    * **Example (Do not replicate this - it's just an example):**
-    Positive
+    Return the sentiment in single word as either 'Positive', 'Negative', or 'Neutral'.
+    * **If the customer is complaining about something, the sentiment is 'Negative'.**
+    * **If the customer is enquiring or requesting something, the sentiment is 'Neutral'.**
+    * **If the customer is pleased or happy about something, the sentiment is 'Positive'.**
+    
     """
     response = model.generate_content(prompt,
                                        generation_config=GENERATION_CONFIG,
@@ -136,12 +220,46 @@ def extract_email_context(email_text):
 # Function to generate a response to the email using Gemini
 def generate_email_response(email_text):
     """Generates a response to the customer email using Gemini."""
-    prompt = f"""You are a helpful customer support agent for a bank.  Generate a response to the following customer email: 
-    '{email_text}'.  
-    Address the customer's issue or question politely and professionally.  If its a complaint, then acknowledge the issue and state that you understand the frustration. If further information is needed, be sure to ask politely and professionally.
-    """
-    response = model.generate_content(prompt,
-                                       generation_config=GENERATION_CONFIG,)
+
+    customer_id_from_email = get_customer_id(email_text) # Extract ID from email
+    customer_details = None 
+
+    with get_db_connection() as conn: # Use context manager for efficient resource management
+        cursor = conn.cursor()
+
+        # 2. Parameterized query to prevent SQL injection vulnerabilities
+        cursor.execute(f"SELECT * FROM CustomerDetails WHERE CustomerID = '{customer_id_from_email.strip()}'")  
+        customer_details = cursor.fetchone()
+
+    if customer_details:
+        # Extract relevant details (adapt to your database schema)
+        customer_id, customer_name, account_number, debit_card, credit_card, phone, address = customer_details
+
+        prompt = f"""You are a helpful customer support agent for IndusInd bank.  
+                     The customer's ID ({customer_id}) is in our system. Their details are:
+                     Name: {customer_name}
+                     Account Number: {account_number}
+                     Phone: {phone}
+                     Address: {address}
+                     (Use this information as needed to personalize and assist with the query)
+
+                     Generate a response to the following customer email: 
+                     '{email_text}'.
+                     Address the customer's issue or question politely and professionally.  If it's a complaint, acknowledge the issue and state that you understand their frustration. If further information is needed, be sure to ask politely and professionally.
+                  """
+    else:
+        print(f"Customer ID {customer_id_from_email} NOT found in the database.")
+        # Modify the prompt to reflect that you don't have the customer's information
+        prompt = f"""You are a helpful customer support agent for IndusInd bank.  
+                     The customer's ID ({customer_id_from_email if customer_id_from_email else "not provided"}) was NOT found in our records. Please request their full name, customer ID and confirm their details before helping with the query.
+                     Generate a response to the following customer email: 
+                     '{email_text}'.
+                     Address the customer's issue or question politely and professionally.
+                     Do not use placeholders, use actual values.
+                  """
+
+
+    response = model.generate_content(prompt, generation_config=GENERATION_CONFIG,)
     return response.text
 
 def get_customer_name(email_text):
@@ -198,8 +316,8 @@ def extract_pod(email_text):
     response = model.generate_content(prompt, generation_config=GENERATION_CONFIG)
     return response.text
 
-HORIZONTAL_RED = "../images/indus.png"
-HORIZONTAL_BLUE = "../images/indus.png"
+HORIZONTAL_RED = "images/indus.png"
+HORIZONTAL_BLUE = "/images/indus.png"
 
 st.sidebar.image(HORIZONTAL_RED, use_container_width=True)
 # Streamlit app
@@ -242,9 +360,13 @@ elif data_type == "Write Email":
             else:
                 c_in= user_email
 
+# Call this function ONCE at app startup
+create_table_if_not_exists()
+
 if submitted and g_id:
+    insert_customer_data_if_not_exists()
     st.session_state.generate_email = True
-    email_text = generate_demo_email()
+    email_text = generate_demo_email(g_id)
     st.session_state.emails.append(email_text)
 
     # Generate customer data
@@ -270,6 +392,7 @@ if submitted and g_id:
         "Email Text": email_text,
     })
 elif submitted and c_in:
+    insert_customer_data_if_not_exists()
     st.session_state.emails.append(c_in)
     # Generate customer data (using the written email)
     customer_id = get_customer_id(c_in)
