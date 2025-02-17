@@ -20,7 +20,16 @@ AGENT_ID = "70039c62-ebf2-40ad-b9d3-5c6c1745ff99"
 AGENT_LOCATION = "global"
 LANGUAGE_CODE = "en"
 
-BUCKET_NAME = "indusind_demo"
+
+PROJECT_ID = os.environ.get("PROJECT_ID")  # Get from environment variable
+LOCATION = os.environ.get("LOCATION", "us-central1")  # Provide a default
+BUCKET_NAME = os.environ.get("BUCKET_NAME")
+
+# ... rest of your code ...
+
+vertexai.init(project=PROJECT_ID, location=LOCATION)  # Now using env variables
+
+# ...
 
 vertexai.init(project=PROJECT_ID, location=LOCATION)
 st.set_page_config(page_title="Correspondence Agent Portal",  page_icon=":email:", layout="wide")
@@ -319,7 +328,7 @@ def extract_pod(email_text):
 HORIZONTAL_RED = "images/indus.png"
 HORIZONTAL_BLUE = "/images/indus.png"
 
-st.sidebar.image(HORIZONTAL_RED, use_container_width=True)
+st.sidebar.image(HORIZONTAL_RED)
 # Streamlit app
 st.title(":email: Correspondence Agent Portal ")
 

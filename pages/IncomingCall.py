@@ -24,9 +24,12 @@ if 'gcs_uri' not in st.session_state:
     
 if 'summarized_audio' not in st.session_state:
     st.session_state.summarized_audio = ""
+
+
     
-    
-bucket_name="paas-artifact"
+PROJECT_ID = os.environ.get("PROJECT_ID")  # Get from environment variable
+LOCATION = os.environ.get("LOCATION", "us-central1")  # Provide a default
+BUCKET_NAME = os.environ.get("BUCKET_NAME")
 
 import base64
 
@@ -91,10 +94,10 @@ safety_settings = [
 ]
 
 
-def upload_blob(bucket_name, destination_blob_name, source_file):
+def upload_blob(BUCKET_NAME, destination_blob_name, source_file):
     """Uploads a file to the bucket."""
     # The ID of your GCS bucket
-    # bucket_name = "your-bucket-name"
+    # BUCKET_NAME = "your-bucket-name"
     # The ID of your GCS object
     # destination_blob_name = "storage-object-name"
     # The file to upload
@@ -103,12 +106,12 @@ def upload_blob(bucket_name, destination_blob_name, source_file):
     print("Inside Upload Name",destination_blob_name)
     print("Inside Upload",source_file)
     storage_client = storage.Client()
-    bucket = storage_client.bucket(bucket_name)
+    bucket = storage_client.bucket(BUCKET_NAME)
     blob = bucket.blob(destination_blob_name)
     
     blob.upload_from_filename(source_file,content_type="audio/wav")
 
-    print(f"File {destination_blob_name} uploaded to {bucket_name}.")
+    print(f"File {destination_blob_name} uploaded to {BUCKET_NAME}.")
     
     st.write("File:  ", destination_blob_name, "  uploaded.")
 
@@ -154,18 +157,18 @@ with st.container(border=True):
                     audio.export("audio.wav", format="wav")
                     # print("#80",uploaded_file)
                     
-                    # upload_blob(bucket_name, uploaded_file_name, uploaded_file)
+                    # upload_blob(BUCKET_NAME, uploaded_file_name, uploaded_file)
                     output_str = "ffmpeg -y -i audio.wav -ac 1 -ar 16000 recorded_audio.wav"
                     os.system(output_str)
                     
                     container.audio("recorded_audio.wav", autoplay=False)
                     
                     # Speech to Text
-                    gcsuri=f"gs://{bucket_name}/recorded_audio.wav"
-                    # gcs_uri = f"gs://{bucket_name}/{file_name}"
+                    gcsuri=f"gs://{BUCKET_NAME}/recorded_audio.wav"
+                    # gcs_uri = f"gs://{BUCKET_NAME}/{file_name}"
                     print("gcsuri",gcsuri)
                     st.session_state.gcs_uri=gcsuri
-                    upload_blob(bucket_name, "recorded_audio.wav", "recorded_audio.wav" )
+                    upload_blob(BUCKET_NAME, "recorded_audio.wav", "recorded_audio.wav" )
                     #query_transcribe = transcribe_speech("recorded_audio.wav", "en-IN")
                     print("gcsuri")
                     st.session_state.summarized_audio = generateDetails(gcsuri)

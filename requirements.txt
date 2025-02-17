@@ -1,5 +1,7 @@
 streamlit
 vertexai
 PyPDF2
-streamlit_pdf_viewer
 streamlit-audiorecorder==0.0.6
+google-cloud-storage
+ffmpeg-python
+google-cloud-dialogflow-cx
