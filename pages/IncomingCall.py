@@ -8,10 +8,10 @@ import textwrap
 from vertexai.generative_models import GenerativeModel, Part, SafetySetting,GenerationConfig
 # Initialize Vertex AI (replace with your project ID and location)
 # vertexai.init(project="genai-practice-425008", location="us-central1")
-HORIZONTAL_RED = "images/indus.png"
-HORIZONTAL_BLUE = "/images/indus.png"
+HORIZONTAL_RED = "images/kotak.png"
+HORIZONTAL_BLUE = "/images/kotak.png"
 st.set_page_config(page_title="Incoming Call Agent Portal",  page_icon=":telephone_receiver:", layout="wide")
-st.sidebar.image(HORIZONTAL_RED, use_container_width=True)
+st.sidebar.image(HORIZONTAL_RED)
 colors = ["#4285F4", "#EA4335", "#FBBC05", "#34A853"]
 st.title(":telephone_receiver: Cymbal Bank - Call Center")
 container = st.container(border=True)
@@ -34,7 +34,7 @@ BUCKET_NAME = os.environ.get("BUCKET_NAME")
 import base64
 
 def generateDetails(gcs_uri):
-    # uri1="gs://indusind_audio/recorded_audio.wav"
+    # uri1="gs://Kotak Mahindra_audio/recorded_audio.wav"
     print("uri1",gcs_uri)
 
     audio1 = Part.from_uri(

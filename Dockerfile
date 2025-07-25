@@ -3,7 +3,6 @@ FROM python:3.9
 
 RUN apt-get -y update
 RUN apt-get -y upgrade
-RUN apt-get install -y ffmpeg
 
 # Set the working directory inside the container
 WORKDIR /app

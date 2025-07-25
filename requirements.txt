@@ -5,3 +5,10 @@ streamlit-audiorecorder==0.0.6
 google-cloud-storage
 ffmpeg-python
 google-cloud-dialogflow-cx
+google-api-core==2.24.0
+google-auth==2.37.0
+google-cloud-speech==2.29.0
+google-cloud-texttospeech==2.23.0
+google-genai
+SpeechRecognition==3.12.0
+streamlit-audiorecorder==0.0.6

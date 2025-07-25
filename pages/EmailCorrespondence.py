@@ -153,7 +153,7 @@ def generate_demo_email(customer_id):
 
 
     # Email prompt (as defined in the original code)
-    prompt = f"""SYSTEM: You are an email generator specializing in creating realistic emails to IndusInd Bank's customer support from a customer.  Your output should *always* adhere to the following strict guidelines.  Do not deviate.
+    prompt = f"""SYSTEM: You are an email generator specializing in creating realistic emails to Cymbal Bank's customer support from a customer.  Your output should *always* adhere to the following strict guidelines.  Do not deviate.
 
     FORMAT:  Your response should be a complete, ready-to-send email, including the "To:", "From:", "Subject:", and "Body" fields.
 
@@ -161,7 +161,7 @@ def generate_demo_email(customer_id):
     * **Use Customer name as {customer_name}
     * **Use Customer ID as  {customer_id}
     * **Generate email id on the basis of {customer_name}
-    * **Context:** Each generated email MUST have a different, plausible financial context related to IndusInd Bank's services.  Examples include:
+    * **Context:** Each generated email MUST have a different, plausible financial context related to Cymbal Bank's services.  Examples include:
         * Delayed credit card or loan statement
         * Misplaced/lost/stolen credit/debit card
         * Inquiry about account balance or transaction details
@@ -178,11 +178,11 @@ def generate_demo_email(customer_id):
     * **No External Information:** Do not access or use any external information or databases.  Generate all data randomly.
     * **Example (Do not replicate this - it's just an example):**
 
-    To: customer.support@indusind.com
+    To: customer.support@Cymbal.com
     From: amit.kumar@example.com
     Subject: Regarding Missing Credit Card Statement 
 
-    Dear IndusInd Bank Customer Support,
+    Dear Cymbal Bank Customer Support,
 
     I am writing to inquire about my credit card statement for the month of October.  My name is {customer_name} and id is {customer_id}. I have not yet received my statement, and it is usually delivered by the 5th of the month.  Could you please investigate this issue and provide me with an update?
 
@@ -244,7 +244,7 @@ def generate_email_response(email_text):
         # Extract relevant details (adapt to your database schema)
         customer_id, customer_name, account_number, debit_card, credit_card, phone, address = customer_details
 
-        prompt = f"""You are a helpful customer support agent for IndusInd bank.  
+        prompt = f"""You are a helpful customer support agent for Cymbal bank.  
                      The customer's ID ({customer_id}) is in our system. Their details are:
                      Name: {customer_name}
                      Account Number: {account_number}
@@ -259,7 +259,7 @@ def generate_email_response(email_text):
     else:
         print(f"Customer ID {customer_id_from_email} NOT found in the database.")
         # Modify the prompt to reflect that you don't have the customer's information
-        prompt = f"""You are a helpful customer support agent for IndusInd bank.  
+        prompt = f"""You are a helpful customer support agent for Cymbal bank.  
                      The customer's ID ({customer_id_from_email if customer_id_from_email else "not provided"}) was NOT found in our records. Please request their full name, customer ID and confirm their details before helping with the query.
                      Generate a response to the following customer email: 
                      '{email_text}'.
@@ -325,8 +325,8 @@ def extract_pod(email_text):
     response = model.generate_content(prompt, generation_config=GENERATION_CONFIG)
     return response.text
 
-HORIZONTAL_RED = "images/indus.png"
-HORIZONTAL_BLUE = "/images/indus.png"
+HORIZONTAL_RED = "images/cymbal.png"
+HORIZONTAL_BLUE = "/images/cymbal.png"
 
 st.sidebar.image(HORIZONTAL_RED)
 # Streamlit app
